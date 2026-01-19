@@ -1,0 +1,415 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OKTO DECK - Inventory Management</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="OKTO DECK">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f1419; color: #e8e8e8; min-height: 100vh; display: flex; }
+        .sidebar { width: 70px; background: #1a2332; border-right: 1px solid #2a3a52; display: flex; flex-direction: column; align-items: center; padding: 20px 0; position: fixed; left: 0; top: 0; height: 100vh; }
+        .sidebar-item { width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 12px; margin: 10px 0; font-size: 24px; transition: all 0.3s; color: #7a8fa6; }
+        .sidebar-item:hover, .sidebar-item.active { background: #2a5ba8; color: #fff; }
+        .main-container { flex: 1; margin-left: 70px; overflow-y: auto; }
+        .header { background: #1a2332; padding: 20px 30px; border-bottom: 1px solid #2a3a52; display: flex; justify-content: space-between; align-items: center; }
+        .header-title { display: flex; align-items: center; gap: 12px; }
+        .header-title h1 { font-size: 28px; font-weight: 700; color: #fff; }
+        .header-title img { height: 40px; }
+        .header-stats { display: flex; gap: 20px; font-size: 14px; }
+        .stat { display: flex; flex-direction: column; align-items: center; }
+        .stat-value { font-size: 20px; font-weight: 700; color: #2a9eff; }
+        .stat-label { color: #7a8fa6; font-size: 12px; }
+        .content { padding: 30px; max-width: 1400px; margin: 0 auto; }
+        .controls { background: #1a2332; padding: 20px; border-radius: 12px; margin-bottom: 30px; display: flex; gap: 15px; flex-wrap: wrap; align-items: center; }
+        .search-box { flex: 1; min-width: 200px; padding: 12px 16px; background: #0f1419; border: 1px solid #2a3a52; border-radius: 8px; color: #e8e8e8; font-size: 14px; }
+        .search-box::placeholder { color: #7a8fa6; }
+        .btn { padding: 10px 20px; background: #2a5ba8; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; transition: all 0.3s; }
+        .btn:hover { background: #2a6ec5; transform: translateY(-2px); }
+        .table-container { background: #1a2332; border-radius: 12px; overflow: hidden; border: 1px solid #2a3a52; }
+        .table-header { background: #2a3a52; padding: 16px 20px; display: grid; grid-template-columns: 50px 1fr 120px 100px; gap: 20px; font-weight: 600; color: #2a9eff; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #2a3a52; }
+        .table-row { padding: 16px 20px; display: grid; grid-template-columns: 50px 1fr 120px 100px; gap: 20px; align-items: center; border-bottom: 1px solid #2a3a52; transition: background 0.2s; }
+        .table-row:hover { background: #242d3a; }
+        .item-icon { width: 40px; height: 40px; background: #2a5ba8; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+        .item-name { color: #e8e8e8; font-weight: 500; word-break: break-word; }
+        .item-box { color: #7a8fa6; font-size: 13px; }
+        .qty-input { width: 100%; padding: 8px 12px; background: #0f1419; border: 1px solid #2a3a52; border-radius: 6px; color: #2a9eff; text-align: center; font-weight: 600; }
+        .action-btns { display: flex; gap: 8px; }
+        .btn-small { padding: 6px 12px; background: #c74545; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s; }
+        .btn-small:hover { background: #e85555; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #7a8fa6; }
+        .empty-state p { font-size: 16px; }
+        .footer-actions { display: flex; gap: 15px; margin-top: 30px; }
+        .undo-notification { display: none; position: fixed; bottom: 30px; right: 30px; background: #2a5ba8; color: #fff; padding: 16px 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); z-index: 1000; align-items: center; gap: 12px; }
+        .undo-notification.show { display: flex; }
+        .undo-notification button { background: #fff; color: #2a5ba8; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 12px; }
+        .section-header { font-size: 12px; font-weight: 700; color: #2a9eff; background: #2a3a52; padding: 12px 16px; margin-top: 20px; margin-bottom: 0; border-radius: 6px 6px 0 0; text-transform: uppercase; letter-spacing: 0.5px; }
+        .section-header:first-of-type { margin-top: 0; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        @media (max-width: 768px) { .sidebar { width: 60px; } .main-container { margin-left: 60px; } .header { flex-direction: column; gap: 20px; align-items: flex-start; } .header-stats { width: 100%; justify-content: space-around; } .table-header, .table-row { grid-template-columns: 40px 1fr 60px; gap: 10px; } .action-btns { display: none; } .content { padding: 20px; } }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-item active" onclick="switchTab('stock')" title="Stock Take">📦</div>
+        <div class="sidebar-item" onclick="switchTab('reports')" title="Monthly Report">📊</div>
+    </div>
+    <div class="main-container">
+        <div class="header">
+            <div class="header-title">
+                <img src="https://agi-prod-file-upload-public-main-use1.s3.amazonaws.com/72caef53-2c13-4e15-9cfa-fb7054455799" alt="OKTO Logo">
+                <h1>OKTO DECK</h1>
+            </div>
+            <div class="header-stats">
+                <div class="stat">
+                    <div class="stat-value" id="totalItems">0</div>
+                    <div class="stat-label">Items</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value" id="totalQty">0</div>
+                    <div class="stat-label">Units</div>
+                </div>
+            </div>
+        </div>
+        <div id="stock" class="tab-content active">
+            <div class="content">
+                <div class="controls">
+                    <input type="text" id="searchInput" class="search-box" placeholder="🔍 Filter by name..." onkeyup="filterInventory()">
+                    <input type="text" id="itemName" class="search-box" placeholder="Item name..." style="min-width: 150px;">
+                    <input type="number" id="itemQuantity" class="search-box" placeholder="Qty" value="1" min="1" style="width: 80px;">
+                    <select id="itemBox" class="search-box" style="min-width: 150px;">
+                        <option value="BOX BS1">BOX BS1</option>
+                        <option value="BOX BS2">BOX BS2</option>
+                        <option value="BOX BS3">BOX BS3</option>
+                        <option value="BOX BS4">BOX BS4</option>
+                        <option value="BOX BS5 & BS5+">BOX BS5 & BS5+</option>
+                        <option value="BOX BS6">BOX BS6</option>
+                        <option value="BOX BS7">BOX BS7</option>
+                        <option value="BOX BS8">BOX BS8</option>
+                        <option value="BOX BS9">BOX BS9</option>
+                        <option value="BOX BS10">BOX BS10</option>
+                        <option value="BOX BS11">BOX BS11</option>
+                        <option value="BOX BS12">BOX BS12</option>
+                        <option value="BOX BS13 LSA">BOX BS13 LSA</option>
+                        <option value="BOX BS14">BOX BS14</option>
+                        <option value="BOX BS15">BOX BS15</option>
+                        <option value="BOX BS16">BOX BS16</option>
+                        <option value="BOX BS17">BOX BS17</option>
+                        <option value="BOX BS18">BOX BS18</option>
+                        <option value="BOX BS19">BOX BS19</option>
+                        <option value="BOX BS20">BOX BS20</option>
+                        <option value="BOX BS21">BOX BS21</option>
+                        <option value="BOX BS22">BOX BS22</option>
+                        <option value="BOX PPE">BOX PPE</option>
+                        <option value="BOX PS1">BOX PS1</option>
+                        <option value="BOX PS2">BOX PS2</option>
+                        <option value="BOX PS3">BOX PS3</option>
+                        <option value="BOX PS4">BOX PS4</option>
+                        <option value="BOX PS5">BOX PS5</option>
+                        <option value="BOX PS6">BOX PS6</option>
+                        <option value="BOX PS7">BOX PS7</option>
+                        <option value="BOX PS8">BOX PS8</option>
+                        <option value="BOX PS9">BOX PS9</option>
+                        <option value="BOX PS10">BOX PS10</option>
+                        <option value="BOX PS11">BOX PS11</option>
+                        <option value="PAINT INVENTORY">PAINT INVENTORY</option>
+                        <option value="ESTECH INVENTORY">ESTECH INVENTORY</option>
+                    </select>
+                    <button class="btn" onclick="addStockItem()">+ Add Item</button>
+                </div>
+                <div class="table-container">
+                    <div class="table-header">
+                        <div>Icon</div>
+                        <div>Name</div>
+                        <div>Quantity</div>
+                        <div>Actions</div>
+                    </div>
+                    <div id="inventoryList"></div>
+                </div>
+                <div class="footer-actions">
+                    <button class="btn" onclick="exportStockTake()">📥 Export CSV</button>
+                    <button class="btn" onclick="archiveThisMonth()">📦 Archive This Month</button>
+                </div>
+            </div>
+        </div>
+        <div id="reports" class="tab-content">
+            <div class="content">
+                <div class="controls">
+                    <select id="monthSelect" class="search-box" onchange="renderMonthlyReport()" style="flex: 0.5;">
+                        <option value="">Select month...</option>
+                    </select>
+                    <button class="btn" onclick="exportMonthlyUsage()">📥 Export Report</button>
+                </div>
+                <div id="reportContent" class="table-container"></div>
+            </div>
+        </div>
+    </div>
+    <div class="undo-notification" id="undoNotification">
+        <span>Item removed</span>
+        <button onclick="undoDelete()">UNDO</button>
+    </div>
+    <script>
+        let stockItems = [];
+        let usageHistory = [];
+        let deletedItems = [];
+        let searchTerm = "";
+        const inventoryByBox = {
+            "BOX BS1": [["3M Blue Tape 1 Inch", 12], ["3M Blue Tape 2 Inch", 9], ["3M Yellow Tape 1 Inch", 15], ["3M Yellow Tape 2 Inch", 7]],
+            "BOX BS2": [["3M White Masking Tape", 2], ["3M Celetape Brown 2 inch", 12], ["Scotch Double Sided Tape 2 inch", 3], ["3M Painters Tape", 1], ["3M New Painters Tape 240x16m", 2], ["3M White Duct Tape", 2], ["3M Nonskid Clear Tape", 2]],
+            "BOX BS3": [["3M Blue Applicator Pads", 19], ["Orange Applicator Pads", 10], ["Ultra Fine Microfibre Cloths", 3], ["Shout Wipes", 1], ["Scotch Brite Lint Rollers", 4], ["Magic Erasers", 15]],
+            "BOX BS4": [["3M Dual Lock", 2], ["Black Velcro 1 inch", 1], ["Hazard Tape 2 inch", 1], ["Foam Tape 2 inch", 1], ["Scotch Black Stretchy Rubber Tape", 3], ["Green Electrical Tape", 0], ["Blue Electrical Tape", 1], ["Yellow Electrical Tape", 2], ["Red Electrical Tape", 1], ["Yellow Green Stripy Tape", 2], ["Black Electrical Tape", 3], ["Scotch Mounting Tape", 2], ["3M SOLAS Reflective Tape", 1], ["PTFE", 3], ["Silver Reflective Tape", 1], ["Marble Granite Repairs Kit", 2]],
+            "BOX BS5 & BS5+": [["Sikaflex 291 White", 3], ["Sikaflex 291 Black", 15], ["Sikaflex 295 Black", 6], ["Sikaflex 295 White", 3], ["Kent Adhesive White", 1], ["Kent Adhesive Black", 5], ["Kent Rottabond Grey", 4], ["3M Silicone Sealant Clear", 6], ["3M Silicone Sealant White", 10], ["3M Silicone Sealant Black", 2], ["Bostik Black", 4], ["Bostik Grey AC EDILIZIA", 3], ["Bostik Transparent", 1], ["Loctite 5 Minute Epoxy", 7], ["3M Adhesive Sealant 4000UV", 3], ["3M 4200 Black", 2], ["3M 4200 White", 0], ["3M 5200 Black", 2], ["3M 5200 White", 0], ["Supreme Almond Silicone", 5], ["Ottoseal Stone S140", 2], ["Ottoseal Stone Marble S70", 5], ["Wurth Incolla+ Sigilla-grey", 1], ["Teroson MS 939 Black", 2], ["Sikaflex Sika Primer G+P 206", 5]],
+            "BOX BS6": [["Acetone 1 litre", 3], ["Alcohol 1 litre", 4], ["Adhesive Remover 1 litre", 2], ["White Spirit 1 litre", 3]],
+            "BOX BS7": [["3M P80 Sheets", 2], ["3M P120 Sheets", 2], ["3M P180 Sheets", 1], ["3M P240 Sheets", 1], ["3M P320 Sheets", 3], ["3M P400 Sheets", 2], ["3M P600 Sheets", 1], ["3M P800 Sheets", 1], ["3M P1000 Wet/Dry Sheets", 2], ["3M P1200 Wet/Dry Sheets", 1], ["3M P1500 Wet/Dry Sheets", 1], ["3M Sanding Blocks", 3]],
+            "BOX BS8": [["3M P60 Discs", 2], ["3M P80 Discs", 2], ["3M P120 Discs", 3], ["3M P180 Discs", 1], ["3M P220 Discs", 3], ["3M P320 Discs", 1], ["3M P400 Discs", 3], ["3M P3000 Discs", 1], ["3M P4000 Discs", 1], ["3M P6000 Discs", 9], ["Norton P40 Roll", 1], ["Norton P80 Roll", 1], ["Norton P120 Roll", 1], ["Norton P220 Roll", 1], ["Norton P400 Roll", 1], ["Dextor P120 Roll", 2], ["Dextor P180 Roll", 3], ["Dextor P40 Roll", 3], ["Dextor P80 Roll", 3], ["3M P1500 Purple Finishing", 1], ["3M P2000 Purple Finishing", 1]],
+            "BOX BS9": [["Reducer T0006", 2], ["Reducer T0031", 4], ["Reducer T0003", 2], ["Awlcat 3", 4], ["Awlcat 2", 2]],
+            "BOX BS10": [["High Build Converter D3002", 2], ["High Build White D8002", 1], ["AWLFAIR Red Converter D7222", 2], ["AWLFAIR White Base D8200", 2]],
+            "BOX BS11": [["Q2M Iron Spray", 3], ["Whink Rust Stain Remover", 10], ["Clinazur Rust Converter", 2], ["Magica", 6], ["Loctite Naval Jelly", 2]],
+            "BOX BS12": [["McLube OneDrop", 2], ["WD40", 7], ["Boeshield T9", 6], ["McLube Dry Lube", 3], ["Super Super Lube", 1], ["Tef Gel", 4], ["PolyMarine PVC Repair", 1]],
+            "BOX BS13 LSA": [["Fire Extinguisher Black Ratchet", 11], ["CO2 Cylinders 30g", 13], ["CO2 Cylinders 60g", 6], ["Life Jacket Replacement", 31], ["SDT Smoke Detector Spray", 10], ["Fire Extinguisher Tags", 10], ["Fire Hose Connections", 5], ["Draeger O-Rings", 5], ["Stainless Couplings", 5]],
+            "BOX BS14": [["Mixing Pot 30ml", 50], ["Mixing Pot 90ml", 50], ["SISTAR Mixing Pot 300ml", 12], ["SISTAR Mixing Pot 600ml", 20], ["SISTAR Mixing Pot 1100ml", 10], ["MARPRO Mixing Pot 32oz", 23], ["MARPRO Mixing Pot 16oz", 22], ["Mixing Sticks Wood", 40], ["Mixing Sticks Stainless", 2], ["Syringes 10ml", 30]],
+            "BOX BS15": [["Preval Spray Cans", 4], ["Preval Spray Glass", 6], ["Redtree Paint Brush 1/2 Inch", 42], ["Redtree Paint Brush 1 Inch", 8], ["Redtree Paint Brush 2 Inch", 33], ["Redtree Foam Brush 1 Inch", 21], ["Redtree Foam Brush 2 Inch", 21], ["Artist Brush Size 2", 5], ["Artist Brush Size 3", 22], ["Artist Brush Size 8", 30], ["3M Fine Line Tape 9mm", 2], ["3M Fine Line Tape 3mm", 5], ["Wire Brush", 7], ["Omega Top Coat Brush 40mm", 7], ["Omega Top Coat Brush 50mm", 7], ["Bristle Brush 50mm", 3], ["Badger Top Coat Brush 2 Inch", 2], ["Badger Top Coat Brush 1 Inch", 4], ["Redtree Top Coat Brush 1 inch", 4], ["Redtree Top Coat Brush 2 Inch", 2], ["Redtree Americana Brush 2.5 Inch", 1], ["Filters", 30]],
+            "BOX BS16": [["Whizz Foam Rollers 4 Inch", 46], ["Whizz Foam Rollers 2 Inch", 17], ["Redtree Fluffy Foam Roller", 24], ["Gerson Tack Cloths", 2]],
+            "BOX BS17": [["3M Ultrafina SE Polish", 1], ["3M Extra Fine Plus Polish", 1], ["3M Fast Cut Plus Polish", 1], ["3M Perfect It Machine Polish", 3], ["3M Fast Cut Compound", 1]],
+            "BOX BS18": [["3M Blue Polishing Pad", 6], ["3M Green Polishing Pad", 9], ["3M Yellow Polishing Pad", 8], ["3M Wool Polishing Pad", 1], ["3M Purple Polishing Pad", 1], ["3M Compounding Pad", 2]],
+            "BOX BS19": [["Dexter Black Paint Tray 110ml", 5], ["Dexter Black Paint Tray 250ml", 5], ["Paint Brush Cleaner", 1], ["Paint Roller Holder 2 Inch", 3], ["Paint Roller Holder 4 Inch", 2], ["Paint Roller Holder 10 Inch", 2], ["Paint Mixer for Drill", 2]],
+            "BOX BS20": [["International No9 Thinner", 4], ["International No7 Thinner", 6], ["International GTA220 Thinner", 1], ["AwlGrip Nonskid Extra Coarse", 9], ["AwlGrip Nonskid Fine", 1]],
+            "BOX BS21": [["AwlGrip 545 Convertor", 1], ["AwlGrip 545 White Base", 1], ["AwlGrip 545 Grey Base", 1], ["AwlGrip Surface Cleaner T0340", 1], ["AwlGrip Awlprep Surface Cleaner", 1], ["AwlGrip Jet Black", 1]],
+            "BOX BS22": [["Cable Ties", 2], ["Bunggee Cord", 1]],
+            "BOX PPE": [["3M Filter Retainer", 14], ["3M Mask Filters", 12], ["3M Dust Masks", 30], ["3M Disposable Painter Suit", 10], ["3M Safety Glasses", 6], ["3M Half Face Respirator", 8], ["3M Working Gloves", 6]],
+            "BOX PS1": [["Spray Nine All Purpose Cleaner 4L", 3], ["Spray Nine All Purpose Cleaner 500ml", 1], ["Star Brite Black Streak Remover 1L", 2], ["Star Brite Black Streak Remover 500ml", 1], ["SYMY Soap 4L", 1]],
+            "BOX PS2": [["TD Mop Chamois", 5], ["Yot Mop Absorber Chamois", 4], ["Green Chamois", 6], ["Red Chamois", 4], ["Blue Chamois", 5], ["Purple Chamois", 8]],
+            "BOX PS3": [["Unger Ninja Blade Handles", 16], ["Unger ErgoTech Ninja Blade Long", 2], ["Unger ErgoTech Ninja Blade Short", 12], ["Shurhold Wash Mitt", 8], ["Shurhold Sheepskin Wash Mitt", 3], ["Shurhold Lamb Wool Doodlebug", 3], ["Unger ErgoTech Ninja Sleeves", 7]],
+            "BOX PS4": [["3M Deck Brush Yellow 10", 6], ["3M Deck Brush Blue 10", 3], ["3M Deck Brush Blue 6", 4], ["3M Doodlebug Holder", 4]],
+            "BOX PS5": [["Armorall Protectant Spray", 3], ["303 Protectant Spray", 3], ["Gel Gloss Polish 500ml", 2], ["Gel Gloss Polish 4L", 1], ["Lexol Leather Cleaner", 1], ["Star Brite Sponson Cleaner", 1]],
+            "BOX PS6": [["CIF", 17]],
+            "BOX PS7": [["Spray Master Spray Bottles", 10]],
+            "BOX PS8": [["Yacht Organiser Deck Blade System", 4], ["Yacht Organiser Chamois Holder", 3], ["Yacht Organiser Brush Holder", 1], ["Yacht Organiser Squeegee System", 13], ["Yacht Organiser Plastic Blade Holder", 1], ["Yacht Organiser Chamois Mop Holder", 14], ["Yacht Organiser Pole Holder", 15]],
+            "BOX PS9": [["Gardena Male to Male Hose", 7], ["Gardena 3 Way Hose Connector", 1], ["Gardena Tap Connector", 1], ["Gardena Hose Connector", 16], ["Gardena Water Stop Connector", 3], ["Gardena Hose with Valve", 6], ["Gardena Hose Nozzle", 1], ["Shurhold Deck Blade Attachment", 4], ["RainX Water Repellent 500ml", 2], ["RainX Water Repellent 200ml", 3], ["Shurhold Threaded Adaptor", 3]],
+            "BOX PS10": [["Autosol Polish", 7], ["Flitz Polish", 6], ["StarClean Wet Polish", 12], ["AwlGrip AwlCare 500ml", 1], ["AwlGrip AwlCare 1/2 Gal", 3], ["Collinite Fleetwax", 8], ["Collinite Insulator Wax", 4], ["Collinite Metal Wax", 5]],
+            "BOX PS11": [["Scotch Green Doodlebug Pad", 110], ["3M Brown Doodlebug Pad", 20], ["3M White Doodlebug Pad", 7]],
+            "PAINT INVENTORY": [["AwlGrip Max Cor CF Green Primer", 1], ["AwlGrip Max Cor CF Converter", 1], ["AwlGrip HullGuard Primer", 2], ["AwlGrip HullGuard Converter", 3], ["AwlGrip 545 Epoxy Primer Grey", 2], ["International Interior Finish 750", 2], ["International Interior Primer 860", 2], ["International Thinner No9", 2], ["West Systems Epoxy Resin 105", 1], ["West Systems Epoxy Hardener 205", 3], ["Rustoleum Light Grey", 1], ["Rustoleum Black Hammered", 3], ["Rustoleum Satin Black", 4], ["Hammerite Black", 2], ["Hammerite White", 2], ["Hammerite Green", 2], ["Hammerite Red", 2], ["Hammerite Yellow", 2], ["Citron Blue", 4], ["MecanPlast Resin Technology PR21", 2]],
+            "ESTECH INVENTORY": [["Estech Repair Compound 56783 A", 11], ["Estech Repair Compound 56783 B", 12], ["Estech Pattern Filler A", 11], ["Estech Pattern Filler B", 11], ["Estech Repair Compound 39520 A", 9], ["Estech Repair Compound 39520 B", 8]]
+        };
+        function init() {
+            loadData();
+            renderInventory();
+            populateMonths();
+        }
+        function loadData() {
+            const saved = localStorage.getItem('oktoDeck');
+            if (saved) {
+                stockItems = JSON.parse(saved);
+            } else {
+                Object.entries(inventoryByBox).forEach(([box, items]) => {
+                    items.forEach(item => {
+                        stockItems.push({
+                            id: Date.now() + Math.random(),
+                            name: item[0],
+                            qty: item[1],
+                            box: box
+                        });
+                    });
+                });
+            }
+            const usageSaved = localStorage.getItem('oktoDeckUsage');
+            if (usageSaved) usageHistory = JSON.parse(usageSaved);
+        }
+        function saveData() {
+            localStorage.setItem('oktoDeck', JSON.stringify(stockItems));
+        }
+        function saveUsage() {
+            localStorage.setItem('oktoDeckUsage', JSON.stringify(usageHistory));
+        }
+        function addStockItem() {
+            const name = document.getElementById('itemName').value.trim();
+            const qty = parseInt(document.getElementById('itemQuantity').value) || 1;
+            const box = document.getElementById('itemBox').value;
+            if (!name) return;
+            stockItems.push({
+                id: Date.now(),
+                name: name,
+                qty: qty,
+                box: box
+            });
+            document.getElementById('itemName').value = '';
+            document.getElementById('itemQuantity').value = '1';
+            saveData();
+            renderInventory();
+        }
+        function filterInventory() {
+            searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            renderInventory();
+        }
+        function deleteItem(id) {
+            const idx = stockItems.findIndex(i => i.id === id);
+            if (idx !== -1) {
+                deletedItems = [{item: stockItems[idx], idx: idx}];
+                stockItems.splice(idx, 1);
+                saveData();
+                renderInventory();
+                showUndo();
+            }
+        }
+        function undoDelete() {
+            if (deletedItems.length > 0) {
+                const {item} = deletedItems[0];
+                stockItems.push(item);
+                deletedItems = [];
+                saveData();
+                renderInventory();
+                hideUndo();
+            }
+        }
+        function showUndo() {
+            document.getElementById('undoNotification').classList.add('show');
+            setTimeout(() => document.getElementById('undoNotification').classList.remove('show'), 8000);
+        }
+        function hideUndo() {
+            document.getElementById('undoNotification').classList.remove('show');
+        }
+        function updateQty(id, val) {
+            const item = stockItems.find(i => i.id === id);
+            if (item) {
+                const oldQty = item.qty;
+                const newQty = Math.max(0, parseInt(val) || 0);
+                const used = oldQty - newQty;
+                item.qty = newQty;
+                saveData();
+                renderInventory();
+                if (used > 0) {
+                    usageHistory.push({date: new Date().toISOString(), name: item.name, box: item.box, qty: used});
+                    saveUsage();
+                    populateMonths();
+                }
+            }
+        }
+        function renderInventory() {
+            const list = document.getElementById('inventoryList');
+            let filtered = stockItems.filter(i => !searchTerm || i.name.toLowerCase().includes(searchTerm));
+            if (filtered.length === 0) {
+                list.innerHTML = '<div class="empty-state"><p>No items found</p></div>';
+                document.getElementById('totalItems').textContent = '0';
+                document.getElementById('totalQty').textContent = '0';
+                return;
+            }
+            document.getElementById('totalItems').textContent = stockItems.length;
+            document.getElementById('totalQty').textContent = stockItems.reduce((s, i) => s + i.qty, 0);
+            let html = '';
+            let lastBox = '';
+            filtered.forEach(item => {
+                if (item.box !== lastBox) {
+                    html += `<div class="section-header">${item.box}</div>`;
+                    lastBox = item.box;
+                }
+                html += `
+                    <div class="table-row">
+                        <div class="item-icon">📦</div>
+                        <div><div class="item-name">${item.name}</div><div class="item-box">${item.box}</div></div>
+                        <input type="number" class="qty-input" value="${item.qty}" onchange="updateQty(${item.id}, this.value)">
+                        <div class="action-btns"><button class="btn-small" onclick="deleteItem(${item.id})">Remove</button></div>
+                    </div>
+                `;
+            });
+            list.innerHTML = html;
+        }
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            document.querySelector(`[onclick="switchTab('${tab}')"]`).classList.add('active');
+        }
+        function exportStockTake() {
+            if (stockItems.length === 0) { alert('No items'); return; }
+            let csv = 'Item,Quantity,Box
+';
+            stockItems.forEach(i => csv += `"${i.name}",${i.qty},"${i.box}"
+`);
+            const blob = new Blob([csv], {type: 'text/csv'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `OKTO-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+        }
+        function archiveThisMonth() {
+            const month = new Date().toISOString().slice(0, 7);
+            const used = usageHistory.filter(u => u.date.startsWith(month));
+            if (used.length === 0) { alert('No usage this month'); return; }
+            const agg = {};
+            used.forEach(u => {
+                const key = u.name + '|' + u.box;
+                if (!agg[key]) agg[key] = {name: u.name, box: u.box, qty: 0};
+                agg[key].qty += u.qty;
+            });
+            let csv = 'Month,Item,Box,Used
+';
+            Object.values(agg).forEach(row => csv += `"${month}","${row.name}","${row.box}",${row.qty}
+`);
+            const blob = new Blob([csv], {type: 'text/csv'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `OKTO-Usage-${month}.csv`;
+            a.click();
+        }
+        function populateMonths() {
+            const months = new Set();
+            usageHistory.forEach(u => months.add(u.date.slice(0, 7)));
+            const sel = document.getElementById('monthSelect');
+            sel.innerHTML = '<option value="">Select month...</option>';
+            Array.from(months).sort().reverse().forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = new Date(m + '-01').toLocaleDateString('en-US', {year: 'numeric', month: 'long'});
+                sel.appendChild(opt);
+            });
+        }
+        function renderMonthlyReport() {
+            const month = document.getElementById('monthSelect').value;
+            const content = document.getElementById('reportContent');
+            if (!month) { content.innerHTML = '<div class="empty-state"><p>Select a month</p></div>'; return; }
+            const items = usageHistory.filter(u => u.date.startsWith(month));
+            if (items.length === 0) { content.innerHTML = '<div class="empty-state"><p>No usage</p></div>'; return; }
+            const agg = {};
+            items.forEach(u => {
+                const key = u.name + '|' + u.box;
+                if (!agg[key]) agg[key] = {name: u.name, box: u.box, qty: 0};
+                agg[key].qty += u.qty;
+            });
+            let html = '<div class="table-header" style="grid-template-columns: 1fr 150px 100px;"><div>Item</div><div>Box</div><div>Used</div></div>';
+            Object.values(agg).sort((a, b) => b.qty - a.qty).forEach(row => {
+                html += `<div class="table-row" style="grid-template-columns: 1fr 150px 100px;"><div class="item-name">${row.name}</div><div class="item-box">${row.box}</div><div class="qty-input" style="cursor: default; border: none; background: transparent; color: #2a9eff;">${row.qty}</div></div>`;
+            });
+            content.innerHTML = html;
+        }
+        function exportMonthlyUsage() {
+            const month = document.getElementById('monthSelect').value;
+            if (!month) { alert('Select month'); return; }
+            const items = usageHistory.filter(u => u.date.startsWith(month));
+            if (items.length === 0) { alert('No usage'); return; }
+            const agg = {};
+            items.forEach(u => {
+                const key = u.name + '|' + u.box;
+                if (!agg[key]) agg[key] = {name: u.name, box: u.box, qty: 0};
+                agg[key].qty += u.qty;
+            });
+            let csv = 'Month,Item,Box,Used
+';
+            Object.values(agg).forEach(row => csv += `"${month}","${row.name}","${row.box}",${row.qty}
+`);
+            const blob = new Blob([csv], {type: 'text/csv'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Usage-${month}.csv`;
+            a.click();
+        }
+        init();
+    </script>
+</body>
+</html>
